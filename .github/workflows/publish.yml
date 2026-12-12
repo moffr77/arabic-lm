@@ -13,8 +13,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: fetch page from release asset
         run: |
-          curl -sL -o index.html https://github.com/moffr77/arabic-lm/releases/download/v1/index.html
+          curl -sL -o index.html "https://github.com/moffr77/arabic-lm/releases/download/v1/3-index.html"
           ls -l index.html
+          test $(stat -c%s index.html) -gt 100000
           git config user.email "actions@github.com"
           git config user.name "actions"
           git add index.html
