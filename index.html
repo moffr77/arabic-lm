@@ -194,8 +194,8 @@ function makeEngine(M){
     setTimeout(function(){
       var t0 = Date.now();
       try{
-        E.generate(p, 20, 0.72, 30, function(partial){ out.textContent = partial; });
-        meta.textContent = '20 توكن في ' + (Date.now()-t0) + ' مللي ثانية';
+        E.generate(p, 40, 0.72, 30, function(partial){ out.textContent = partial; });
+        meta.textContent = '40 توكن في ' + (Date.now()-t0) + ' مللي ثانية';
       }catch(err){ out.textContent = 'حصل خطأ: ' + err.message; meta.textContent = ''; }
       busy = false; btn.disabled = false;
     }, 20);
