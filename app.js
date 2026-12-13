@@ -21,9 +21,6 @@
   var busy = false;
   var booting = false;
 
-  function arDigits(s) {
-    return String(s).replace(/[0-9]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.charAt(d - 0); });
-  }
   function setErr(msg) { errEl.textContent = msg; errEl.hidden = false; }
   function clearErr() { errEl.textContent = ''; errEl.hidden = true; }
   function setBtn(text, disabled) { btn.textContent = text; btn.disabled = !!disabled; }
@@ -62,7 +59,7 @@
     var config = meta.config || null, vocab = meta.vocab || null, merges = meta.merges || null, tensors = {};
     for (var i = 0; i < PARTS.length; i++) {
       var p = parts[i];
-      if (!p) throw new Error('ناقص جزء من الموديل رقم ' + arDigits(i + 1) + '.');
+      if (!p) throw new Error('ناقص جزء من الموديل رقم ' + String(i + 1) + '.');
       if (p.tensors) for (var k in p.tensors) if (p.tensors.hasOwnProperty(k)) tensors[k] = p.tensors[k];
     }
     if (!config || !vocab || !merges) throw new Error('بيانات الموديل ناقصة.');
@@ -232,7 +229,7 @@
       await Promise.all(PARTS.map(function (src) {
         return loadScript(src).then(function () {
           done++;
-          setBtn('بيحمل الموديل... ' + arDigits(done) + '/' + arDigits(PARTS.length), true);
+          setBtn('بيحمل الموديل... ' + String(done) + '/' + String(PARTS.length), true);
         });
       }));
       var data = assemble();
@@ -262,11 +259,11 @@
     var t0 = Date.now();
     try {
       var text = await engine.generate(p, NTOK, TEMP, TOPK, function (partial) {
-        outEl.textContent = arDigits(partial);
+        outEl.textContent = String(partial);
       });
-      outEl.textContent = arDigits(text);
-      var secs = ((Date.now() - t0) / 1000).toFixed(1).replace('.', '٫');
-      metaEl.textContent = arDigits(NTOK) + ' توكن في ' + arDigits(secs) + ' ثانية';
+      outEl.textContent = String(text);
+      var secs = ((Date.now() - t0) / 1000).toFixed(1);
+      metaEl.textContent = String(NTOK) + ' توكن في ' + String(secs) + ' ثانية';
     } catch (e) {
       outEl.textContent = '';
       metaEl.textContent = '';
