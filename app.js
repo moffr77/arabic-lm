@@ -7,7 +7,7 @@
 (function () {
   'use strict';
 
-  var PARTS = ["model-1.js", "model-2.js", "model-3.js", "model-4.js", "model-5.js", "model-6.js", "model-7.js", "model-8.js", "model-9.js", "model-10.js", "model-11.js", "model-12.js", "model-13.js", "model-14.js", "model-15.js", "model-16.js", "model-17.js", "model-18.js"];
+  var PARTS = ["model-1.js", "model-2.js", "model-3.js", "model-4.js", "model-5.js", "model-6.js", "model-7.js", "model-8.js", "model-9.js", "model-10.js", "model-11.js", "model-12.js", "model-13.js", "model-14.js", "model-15.js", "model-16.js", "model-17.js", "model-18.js", "model-19.js"];
   var EXAMPLES = ['في يوم من الأيام', 'كان', 'قال لي'];
   var NTOK = 40, TEMP = 0.72, TOPK = 30;
 
@@ -62,6 +62,12 @@
       var p = parts[i];
       if (!p) throw new Error('ناقص جزء من الموديل رقم ' + String(i + 1) + '.');
       if (p.tensors) for (var k in p.tensors) if (p.tensors.hasOwnProperty(k)) tensors[k] = p.tensors[k];
+    }
+    var _ks = Object.keys(tensors);
+    for (var _i = 0; _i < _ks.length; _i++) {
+      var _k = _ks[_i], _p = _k.indexOf('|');
+      if (_p > 0) { var _b = _k.slice(0, _p), _t = tensors[_b];
+        if (_t) { _t.q += tensors[_k].q; _t.shape = [_t.shape[0] + tensors[_k].shape[0], _t.shape[1]]; delete tensors[_k]; } }
     }
     if (!config || !vocab || !merges) throw new Error('بيانات الموديل ناقصة.');
     return { config: config, vocab: vocab, merges: merges, tensors: tensors };
