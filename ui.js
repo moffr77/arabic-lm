@@ -1,72 +1,122 @@
-/* موديل عربي صغير — واجهة التوليد (النسخة ٣).
-   الأوزان بتتحمّل في ١٩ ملف منفصل. الواجهة نفسها (الأزرار والأمثلة) موجودة في
-   الـHTML، فالتحميل مهما اتأخر أو فشل ما بيمنعش الصفحة إنها تظهر وتشرح اللي حصل. */
+/* موديل عربي صغير — واجهة التوليد (نسخة ٤).
+   الأوزان ١٩ ملف. الواجهة (الأزرار والأمثلة) مكتوبة في الـHTML، فظهورها مش
+   متوقف على الجافاسكريبت. التحميل بيمر على الكاش بتاع المتصفح، فالتاني بيفتح
+   بسرعة وبيشتغل من غير نت. */
 (function () {
   'use strict';
 
   var PARTS = ["model-1.js", "model-2.js", "model-3.js", "model-4.js", "model-5.js", "model-6.js", "model-7.js", "model-8.js", "model-9.js", "model-10.js", "model-11.js", "model-12.js", "model-13.js", "model-14.js", "model-15.js", "model-16.js", "model-17.js", "model-18.js", "model-19.js"];
   var EXAMPLES = ['في يوم من الأيام', 'كان', 'قال لي'];
-  var NTOK = 40, TEMP = 0.72, TOPK = 30;
-  var TRIES = 3, SLOW_MS = 12000, V = '3';
+  var NTOK = 56, MINTOK = 18, TEMP = 0.72, TOPK = 30;
+  var TRIES = 3, SLOW_MS = 12000, CACHE = 'ar-lm-4', V = '4';
+  var STOPS = '.!؟،:؛';
 
   var inp = document.getElementById('inp');
   var btn = document.getElementById('go');
   var outEl = document.getElementById('out');
+  var outP = document.getElementById('outp');
+  var outC = document.getElementById('outc');
   var metaEl = document.getElementById('meta');
   var errEl = document.getElementById('err');
   var exEl = document.getElementById('examples');
+  var barWrap = document.getElementById('barwrap');
+  var bar = document.getElementById('bar');
+  var copyBtn = document.getElementById('copy');
 
-  var engine = null, busy = false, booting = false, ready = false, wantRun = false;
+  var engine = null, busy = false, booting = false, ready = false, wantRun = false, lastFull = '';
 
-  /* علامة للـguard اللي في الصفحة: الواجهة اشتغلت. */
   window.LM_UI_OK = true;
+
+  /* أرقام عربي-هندي */
+  var AR = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  function ar(n) {
+    return String(n).replace(/[0-9]/g, function (d) { return AR[+d]; });
+  }
+  function arText(s) {
+    return String(s).replace(/[0-9]/g, function (d) { return AR[+d]; });
+  }
 
   function setErr(msg) { errEl.textContent = msg; errEl.hidden = false; }
   function clearErr() { errEl.textContent = ''; errEl.hidden = true; }
-  function setBtn(text, disabled) { btn.textContent = text; btn.disabled = !!disabled; }
+  function setBtn(text) { btn.textContent = text; }
   function setMeta(t) { metaEl.textContent = t; }
+  function setBar(frac) {
+    if (!barWrap || !bar) return;
+    if (frac === null) { barWrap.hidden = true; bar.style.width = '0%'; return; }
+    barWrap.hidden = false;
+    bar.style.width = String(Math.round(frac * 100)) + '%';
+  }
+  function showOut(prompt, cont) {
+    lastFull = cont ? (prompt + ' ' + cont) : prompt;
+    if (outP) outP.textContent = prompt ? (prompt + ' ') : '';
+    if (outC) outC.textContent = cont || '';
+    if (!outC) outEl.textContent = cont || '';
+  }
   function yieldUI() { return new Promise(function (r) { setTimeout(r, 0); }); }
 
-  /* ---------- أمثلة جاهزة: موجودة في الـHTML، هنا بس بنوصلها ---------- */
+  /* ---------- الأمثلة: موجودة في الـHTML ---------- */
   function wireExamples() {
     var chips = exEl ? exEl.getElementsByClassName('chip') : [];
     for (var i = 0; i < chips.length; i++) {
       (function (b) {
         b.addEventListener('click', function () {
-          var p = b.getAttribute('data-p') || b.textContent || '';
-          inp.value = p;
+          inp.value = b.getAttribute('data-p') || b.textContent || '';
           run();
         });
       })(chips[i]);
     }
   }
 
-  /* ---------- تحميل الأوزان: إعادة محاولة على أي ملف بيفشل ---------- */
-  function loadScript(src) {
+  /* ---------- تحميل الأوزان: كاش المتصفح، وإلا شبكة، وإلا سكريبت ---------- */
+  function execText(txt) { (new Function(txt))(); }
+
+  function getText(src) {
+    if (!window.fetch) return Promise.resolve(null);
+    var p;
+    if (window.caches && window.Response) {
+      p = caches.open(CACHE).then(function (c) {
+        return c.match(src).then(function (hit) {
+          if (hit) return hit.text();
+          return fetch(src, { cache: 'force-cache' }).then(function (r) {
+            if (!r.ok) return null;
+            return r.text().then(function (txt) {
+              try { c.put(src, new Response(txt)); } catch (e) {}
+              return txt;
+            });
+          });
+        });
+      });
+    } else {
+      p = fetch(src).then(function (r) { return r.ok ? r.text() : null; });
+    }
+    return p.catch(function () { return null; });
+  }
+
+  function loadScriptTag(src) {
     return new Promise(function (resolve, reject) {
       var attempt = 0;
       function once() {
         attempt++;
         var s = document.createElement('script');
         var settled = false;
-        var slow = setTimeout(function () {
-          if (!settled) setMeta('الشبكة بطيئة — لسه بنحمّل ' + src + ' (' + String(attempt) + '/' + String(TRIES) + ')');
-        }, SLOW_MS);
-        s.onload = function () {
-          if (settled) return; settled = true; clearTimeout(slow); resolve();
-        };
+        s.onload = function () { if (settled) return; settled = true; resolve(); };
         s.onerror = function () {
-          if (settled) return; settled = true; clearTimeout(slow);
+          if (settled) return; settled = true;
           s.onload = s.onerror = null;
           if (attempt < TRIES) { setTimeout(once, 300 * attempt); return; }
-          reject(new Error('مش قادر أحمّل ' + src + ' بعد ' + String(TRIES) + ' محاولات. يمكن النت قطع.'));
+          reject(new Error('مش قادر أحمّل ' + src + ' بعد ' + ar(TRIES) + ' محاولات. يمكن النت قطع.'));
         };
-        /* ?v= بيمنع نسخة قديمة محفوظة في المتصفح من إنها ترجع، ورقم المحاولة بيمنع كاش الفشل */
         s.src = src + '?v=' + V + '.' + String(attempt);
         document.head.appendChild(s);
       }
       once();
     });
+  }
+
+  async function loadPart(src) {
+    var txt = await getText(src);
+    if (txt && txt.length > 1000) { execText(txt); return; }
+    await loadScriptTag(src);
   }
   function assemble() {
     var parts = window.LM_PARTS || [];
@@ -215,7 +265,7 @@
     }
 
     /* توكن ورا توكن، مع وقفة قصيرة كل توكن عشان الواجهة ترسم وما تتعلّقش */
-    function generate(prompt, ntok, temp, topk, onTok) {
+    function generate(prompt, ntok, temp, topk, onTok, shouldStop) {
       var ids = encode(prompt);
       if (!ids.length) ids = [tok2id['▁'] !== undefined ? tok2id['▁'] : 1];
       reset();
@@ -226,7 +276,9 @@
           var lg = step(last);
           var nx = topSample(lg, temp, topk);
           out.push(nx); last = nx;
-          onTok(decode(out));
+          var sofar = decode(out);
+          onTok(sofar);
+          if (shouldStop && shouldStop(out.length, sofar)) break;
           await yieldUI();
         }
         return decode(out);
@@ -244,34 +296,55 @@
     engine = null;
     window.LM_PARTS = [];
     var done = 0;
-    setBtn('بيحمل الموديل... 0/' + String(PARTS.length), false);
-    setMeta('بنحمّل الأوزان مرة واحدة بس...');
+    setBtn('بيحمل...');
+    setBar(0);
+    setMeta('بنحمّل الأوزان مرة واحدة بس — أول مرة بس');
     try {
       await Promise.all(PARTS.map(function (src) {
-        return loadScript(src).then(function () {
+        return loadPart(src).then(function () {
           done++;
-          setBtn('بيحمل الموديل... ' + String(done) + '/' + String(PARTS.length), false);
+          setBar(done / PARTS.length);
+          setMeta('بنحمّل الأوزان ' + ar(done) + '/' + ar(PARTS.length));
         });
       }));
       var got = (window.LM_PARTS || []).length;
       if (got !== PARTS.length) {
-        throw new Error('وصل ' + String(got) + ' جزء من ' + String(PARTS.length) + ' — ناقص. اضغط «جرّب تاني».');
+        throw new Error('وصل ' + ar(got) + ' جزء من ' + ar(PARTS.length) + ' — ناقص. اضغط «جرّب تاني».');
       }
       var data = assemble();
       engine = makeEngine(data);
       ready = true;
-      setBtn('كمّل', false);
-      setMeta('الموديل جاهز (' + String(PARTS.length) + ' جزء)');
+      setBar(null);
+      setBtn('كمّل');
+      setMeta('جاهز');
       clearErr();
       if (wantRun) { wantRun = false; run(); }
     } catch (e) {
       engine = null; ready = false;
-      setBtn('جرّب تاني', false);
+      setBar(null);
+      setBtn('جرّب تاني');
       setMeta('');
       setErr('الموديل ما اتحمّلش: ' + ((e && e.message) || e));
     } finally {
       booting = false;
     }
+  }
+
+  function endsSentence(t) {
+    var s = String(t).replace(/[\s"»«]+$/, '');
+    if (!s) return false;
+    return STOPS.indexOf(s.charAt(s.length - 1)) >= 0;
+  }
+  function clean(t) {
+    return arText(String(t).replace(/^[\s،.,؛:»«]+/, ''));
+  }
+  function tidy(t) {
+    var s = clean(t);
+    if (!endsSentence(s)) {
+      var i = s.lastIndexOf(' ');
+      if (i > 0) s = s.slice(0, i) + '…';
+    }
+    return s;
   }
 
   async function run() {
@@ -282,30 +355,51 @@
     inp.value = p;
     busy = true;
     clearErr();
-    outEl.textContent = '';
+    if (copyBtn) copyBtn.hidden = true;
+    showOut(p, '');
     setMeta('');
-    setBtn('بيحسب...', false);
+    setBtn('بيحسب...');
     var t0 = Date.now();
     try {
-      var text = await engine.generate(p, NTOK, TEMP, TOPK, function (partial) {
-        outEl.textContent = String(partial);
+      var raw = await engine.generate(p, NTOK, TEMP, TOPK, function (partial) {
+        showOut(p, clean(partial));
+      }, function (n, sofar) {
+        return n >= MINTOK && endsSentence(sofar);
       });
-      text = String(text || '');
+      var text = tidy(raw || '');
       if (!text) {
-        outEl.textContent = '';
+        showOut(p, '');
         setErr('الموديل ما طلّعش كلام للبداية دي. جرّب بداية تانية أو أطول شوية.');
       } else {
-        outEl.textContent = text;
+        showOut(p, text);
+        if (copyBtn) copyBtn.hidden = false;
       }
       var secs = ((Date.now() - t0) / 1000).toFixed(1);
-      setMeta(String(NTOK) + ' توكن في ' + String(secs) + ' ثانية');
+      setMeta(ar(secs).replace('.', '٫') + ' ثانية');
     } catch (e) {
-      outEl.textContent = '';
+      showOut(p, '');
       setMeta('');
       setErr('حصل خطأ وأنا بكمّل الجملة: ' + ((e && e.message) || e));
     } finally {
       busy = false;
-      setBtn(ready ? 'كمّل' : 'جرّب تاني', false);
+      setBtn(ready ? 'كمّل' : 'جرّب تاني');
+    }
+  }
+
+  function copyText() {
+    var t = lastFull;
+    if (!t) return;
+    function ok() { if (copyBtn) { copyBtn.textContent = 'اتنسخ ✓'; setTimeout(function () { copyBtn.textContent = 'انسخ النص'; }, 1800); } }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(ok, fallback);
+    } else { fallback(); }
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = t; ta.style.position = 'fixed'; ta.style.top = '-1000px';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy');
+        document.body.removeChild(ta); ok();
+      } catch (e) { setErr('المتصفح رفض النسخ. امسك النص بإيدك وانسخه.'); }
     }
   }
 
@@ -314,6 +408,7 @@
     if (!ready && !booting) { wantRun = true; boot(); return; }
     run();
   });
+  if (copyBtn) copyBtn.addEventListener('click', copyText);
   if (inp) inp.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); }
   });
