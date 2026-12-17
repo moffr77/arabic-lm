@@ -8,29 +8,28 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232f6fed'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%23fff' font-family='sans-serif'%3E%D8%B9%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="font.css">
 <style>
-*{box-sizing:border-box;}
-html,body{margin:0;padding:0;background:#f6f7f9;color:#14181f;}
-body{font-family:'CairoAr',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.65;}
-.wrap{max-width:680px;margin:0 auto;padding:14px;}
-h1{font-size:19px;margin:4px 0 6px;font-weight:700;}
-.sub{font-size:13px;color:#5b6472;margin:0 0 14px;}
-.card{background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:12px;}
-label{display:block;font-size:13px;color:#5b6472;margin-bottom:6px;}
-textarea{width:100%;max-width:100%;min-height:60px;resize:vertical;font-family:inherit;font-size:16px;line-height:1.6;padding:10px;border:1px solid #d7dbe3;border-radius:10px;background:#fbfcfd;color:#14181f;}
-textarea:focus{outline:2px solid #2f6fed;outline-offset:1px;}
-button{font-family:inherit;cursor:pointer;}
-#go{width:100%;max-width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:700;color:#fff;background:#2f6fed;border:0;border-radius:10px;}
-#go:disabled{opacity:.6;}
-.examples{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0;}
-.chip{font-size:13px;padding:6px 10px;border:1px solid #d7dbe3;background:#f2f5fa;color:#2b3442;border-radius:999px;max-width:100%;}
-.out{margin-top:12px;padding:12px;background:#fbfcfd;border:1px dashed #d7dbe3;border-radius:10px;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-height:70px;}
-#meta{font-size:12px;color:#7a8494;margin-top:8px;min-height:16px;}
-.foot{font-size:12px;color:#7a8494;margin-top:14px;}
-#err{display:block;margin-top:10px;padding:10px;border:1px solid #f0b4b4;background:#fdecec;color:#a3211a;border-radius:10px;font-size:14px;line-height:1.6;overflow-wrap:anywhere;}
-#err[hidden]{display:none;}
-.chip:active{background:#e4eaf5;}
-#go[disabled]{opacity:.6;cursor:default;}
-
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+html,body{margin:0;padding:0;background:#f6f7f9;color:#14181f}
+body{font-family:'CairoAr',system-ui,-apple-system,'Segoe UI',sans-serif;line-height:1.65}
+.wrap{max-width:680px;margin:0 auto;padding:14px}
+h1{font-size:19px;margin:4px 0 6px;font-weight:700}
+.sub{font-size:13px;color:#5b6472;margin:0 0 14px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:12px}
+label{display:block;font-size:13px;color:#5b6472;margin-bottom:6px}
+textarea{width:100%;max-width:100%;min-height:60px;resize:vertical;font-family:inherit;font-size:16px;line-height:1.6;padding:10px;border:1px solid #d7dbe3;border-radius:10px;background:#fbfcfd;color:#14181f}
+textarea:focus{outline:2px solid #2f6fed;outline-offset:1px}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation}
+#go{width:100%;max-width:100%;margin-top:10px;padding:12px;font-size:16px;font-weight:700;color:#fff;background:#2f6fed;border:0;border-radius:10px}
+#go:disabled{opacity:.6;cursor:default}
+.examples{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.chip{font-size:13px;padding:8px 12px;border:1px solid #d7dbe3;background:#f2f5fa;color:#2b3442;border-radius:999px;max-width:100%;min-height:38px}
+.chip:active{background:#e4eaf5}
+.out{margin-top:12px;padding:12px;background:#fbfcfd;border:1px dashed #d7dbe3;border-radius:10px;font-size:17px;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;min-height:70px}
+#meta{font-size:12px;color:#7a8494;margin-top:8px;min-height:16px}
+.foot{font-size:12px;color:#7a8494;margin-top:14px}
+#err{display:block;margin-top:10px;padding:10px;border:1px solid #f0b4b4;background:#fdecec;color:#a3211a;border-radius:10px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+#err[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -40,14 +39,33 @@ button{font-family:inherit;cursor:pointer;}
   <div class="card">
     <label for="inp">بداية الجملة</label>
     <textarea id="inp" rows="2" placeholder="اكتب بداية جملة هنا">في يوم من الأيام</textarea>
-    <div class="examples" id="examples"></div>
-    <button id="go" type="button" disabled>بيحمل الموديل...</button>
-    <div class="out" id="out"></div>
+    <div class="examples" id="examples">
+      <button type="button" class="chip" data-p="في يوم من الأيام">في يوم من الأيام</button>
+      <button type="button" class="chip" data-p="كان">كان</button>
+      <button type="button" class="chip" data-p="قال لي">قال لي</button>
+    </div>
+    <button id="go" type="button">كمّل</button>
+    <div class="out" id="out" aria-live="polite"></div>
     <div id="meta"></div>
     <div id="err" role="alert" hidden></div>
   </div>
   <p class="foot">كل الحساب بيحصل على تليفونك. الأوزان بتتحمّل مرة واحدة بس وبعدها بتتخزّن في المتصفح.</p>
 </div>
-<script src="app.js" defer></script>
+<script src="meta.js?v=3" defer></script>
+<script src="ui.js?v=3" defer></script>
+<script>
+/* لو ملف الواجهة نفسه ما اشتغلش (الشبكة قطعت أو المتصفح رفضه)،
+   الأزرار والأمثلة موجودة في الصفحة نفسها من الأول، وهنا بنقول للمستخدم
+   إن حاجة وقفت ونعطيه زرار يعيد التحميل بدل مربع فاضي من غير تفسير. */
+(function(){
+  function guard(){
+    if (window.LM_UI_OK) return;
+    var e=document.getElementById('err'), b=document.getElementById('go');
+    if (e){ e.hidden=false; e.textContent='ملف الصفحة ما اشتغلش على المتصفح ده — يمكن النت قطع وهو بينزّل. اضغط «جرّب تاني» أو حدّث الصفحة.'; }
+    if (b){ b.textContent='جرّب تاني'; b.disabled=false; b.onclick=function(){ location.reload(); }; }
+  }
+  window.addEventListener('load', function(){ setTimeout(guard, 7000); });
+})();
+</script>
 </body>
 </html>
