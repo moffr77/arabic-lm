@@ -33,7 +33,9 @@ jobs:
         run: python3 build.py
 
       - name: Guard — VERSION, artifact and tag must agree
-        run: bash tools/check-version.sh "${GITHUB_REF_NAME}"
+        run: |
+          # a tag has to match VERSION; a branch or a manual run has no tag to match
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then bash tools/check-version.sh "${GITHUB_REF_NAME}"; else bash tools/check-version.sh; fi
 
       - name: Record the digest of what was built
         run: sha256sum dist/index.html | tee dist/SHA256SUMS
@@ -57,7 +59,8 @@ jobs:
           path: dist
 
       - name: Guard again, on the artifact that will be published
-        run: bash tools/check-version.sh "${GITHUB_REF_NAME}"
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then bash tools/check-version.sh "${GITHUB_REF_NAME}"; else bash tools/check-version.sh; fi
 
       - name: Publish the artifact on the release
         env:
