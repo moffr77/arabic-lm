@@ -1,0 +1,75 @@
+name: build
+
+# One build path, one version.
+# A clean clone runs `python3 build.py` and gets exactly the bytes this workflow
+# publishes: the release asset is the output of this workflow and nothing else.
+# The publish job can only use the artifact built in the same run, so nothing
+# gets published without a build.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish the built artifact on the release"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build (no arguments)
+        run: python3 build.py
+
+      - name: Guard — VERSION, artifact and tag must agree
+        run: bash tools/check-version.sh "${GITHUB_REF_NAME}"
+
+      - name: Record the digest of what was built
+        run: sha256sum dist/index.html | tee dist/SHA256SUMS
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: artifact
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: artifact
+          path: dist
+
+      - name: Guard again, on the artifact that will be published
+        run: bash tools/check-version.sh "${GITHUB_REF_NAME}"
+
+      - name: Publish the artifact on the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAG="${GITHUB_REF_NAME}"; else TAG="v$(tr -d ' \n\r\t' < VERSION)"; fi
+          sha256sum dist/index.html
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/index.html --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$TAG" dist/index.html --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" --notes "بناء آلي من ${{ github.sha }} — الملف من dist/index.html اللي بناه build.py."
+          fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size) \(.digest)"'
